@@ -67,6 +67,9 @@ header{position:static;background:transparent;border-bottom:1px solid var(--line
 .spk{border:none;background:var(--chip);color:var(--brand);width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
 .spk:hover{background:var(--brand);color:#fff}
 .mean{font-size:14px;margin-top:4px;color:var(--ink)}
+.mean.masked{font-size:12.5px;font-weight:400;color:#64748b;margin-top:6px;padding:8px 10px;border:1px dashed #cbd5e1;border-radius:7px;background:repeating-linear-gradient(135deg,#f8fafc,#f8fafc 6px,#eef2f7 6px,#eef2f7 12px);letter-spacing:.02em;cursor:default;user-select:none;-webkit-user-select:none}
+body.dark .mean.masked{color:#94a3b8;border-color:#334155;background:repeating-linear-gradient(135deg,#1b2430,#1b2430 6px,#212d3d 6px,#212d3d 12px)}
+.masked-tip{font-size:11px;color:#94a3b8;margin-left:4px}
 .col{font-size:12.5px;color:var(--brand2);margin-top:3px}
 .sent{margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:8px;font-size:14px}
 .sent .en{font-weight:600}
@@ -750,7 +753,7 @@ function renderTip(){
     return;
   }
   if(state.cat==='errbook'){
-    document.getElementById('tip').innerHTML='<b>错词本</b> 点 ✗ 的词、小测错题都会自动进来；按 1/2/4/7/15 天间隔排期：记住了推到下一轮，还是不会就重置到第 1 轮。每天只做「今天该复习」那一批，过完就算清零。';
+    document.getElementById('tip').innerHTML='<b>错词本</b> 释义默认遮挡：先回想，再点「✓ 记住了」或「✗ 还是不会」，才会显示中文释义。按 1/2/4/7/15 天间隔排期，每天只做「今天该复习」那一批。';
     return;
   }
   if(state.cat==='vocab'){
@@ -759,7 +762,7 @@ function renderTip(){
   }
   var tip=META.tips[state.cat]||'';
   var short=tip.split('。')[0]+'。';
-  document.getElementById('tip').innerHTML='<b>'+esc(short)+'</b> <span class="toggle" onclick="this.parentNode.innerHTML=window.__fullTip">展开▾</span>';
+  document.getElementById('tip').innerHTML='<b>'+esc(short)+'</b> <span style="color:var(--sub);font-weight:400">中文释义默认遮挡，选 ✓/✗ 后显示。</span> <span class="toggle" onclick="this.parentNode.innerHTML=window.__fullTip">展开▾</span>';
   window.__fullTip='<b>背诵要求</b> '+esc(tip)+' <span class="toggle" onclick="renderTip()">收起▴</span>';
 }
 window.renderTip=renderTip;
@@ -775,7 +778,17 @@ function markBtns(cat,w){
   var k=key(cat,w),m=state.marks[k];
   return '<div class="marks"><button class="mk yes'+(m===1?' on':'')+'" onclick="mark(\''+cat+'\',\''+esc(w)+'\',1)">✓ 认识</button><button class="mk no'+(m===0?' on':'')+'" onclick="mark(\''+cat+'\',\''+esc(w)+'\',0)">✗ 不认识</button></div>';
 }
-window.mark=function(cat,w,v){var k=key(cat,w);state.marks[k]=v;if(v===0)ensureSched(k,0);else delete state.sched[k];save();renderCards();updateProg();};
+/* ---------- 释义遮挡 ---------- */
+var MEAN_SHOWN={};
+function meanHidden(k){return !MEAN_SHOWN[k];}
+function maskMean(tip){
+  return '<div class="mean masked">'+(tip||'中文释义已遮挡 · 选「✓ 认识」或「✗ 不认识」后显示')+'</div>';
+}
+function meanHtml(it,k,altTip){
+  if(!it.m&&!it.col)return '';
+  return meanHidden(k)?maskMean(altTip):('<div class="mean">'+esc(it.m)+'</div>'+(it.col?'<div class="col">'+esc(it.col)+'</div>':''));
+}
+window.mark=function(cat,w,v){var k=key(cat,w);state.marks[k]=v;MEAN_SHOWN[k]=1;if(v===0)ensureSched(k,0);else delete state.sched[k];save();renderCards();updateProg();};
 function revealBtn(id){return '<div class="hidebox" id="hb_'+id+'"><button class="revealbtn" onclick="reveal(\''+id+'\')">👁 显示答案</button></div>';}
 window.reveal=function(id){state.revealed[id]=true;var hb=document.getElementById('hb_'+id);var ans=document.getElementById('ans_'+id);if(hb)hb.classList.add('hidden');if(ans)ans.classList.remove('hidden');};
 function spkBtn(text){return '<button class="spk" onclick="speak(\''+esc(text).replace(/'/g,"\\'")+'\')" title="播放">🔊</button>';}
@@ -1044,7 +1057,10 @@ function cardReading(it,idx){
   var rev=it.rev?'<span class="revbadge">复·D'+it.from+'</span>':'';
   var id='r'+idx;
   var ans='<div class="mean">'+esc(it.m)+'</div><div class="col">'+esc(it.col)+'</div>';
-  var body=state.test&&!state.revealed[id]?revealBtn(id)+'<div class="hidden" id="ans_'+id+'">'+ans+'</div>':ans;
+  var body;
+  if(state.test&&!state.revealed[id])body=revealBtn(id)+'<div class="hidden" id="ans_'+id+'">'+ans+'</div>';
+  else if(!state.test&&meanHidden(k))body=(it.m||it.col)?maskMean(''):ans;
+  else body=ans;
   return '<div class="'+cls+'"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+'<span class="ph">/'+esc(it.ph)+'/</span>'+rev+'</div>'+body+markBtns('reading',it.w)+'</div>';
 }
 function cardWriting(it,idx){
@@ -1055,7 +1071,7 @@ function cardWriting(it,idx){
   var sent='<div class="sent"><div class="en">'+sentChips(it.en,it.cn,'D'+DAYS[state.day].day+' 写作')+'</div><div class="cn">'+esc(it.cn)+'</div></div>';
   var sentBlock=state.test&&!state.revealed[id]?revealBtn(id)+'<div class="hidden" id="ans_'+id+'">'+sent+'</div>':sent;
   var dict='<div class="dict"><button class="btn ghost" onclick="toggleDict(\'wd'+idx+'\')">✍ 默写此句</button><div id="wd'+idx+'" class="hidden" style="margin-top:6px"><textarea id="ta_wd'+idx+'" placeholder="看中文，默写英文句子…"></textarea><div class="row"><button class="btn" onclick="checkDict(\'wd'+idx+'\',\''+esc(it.en).replace(/'/g,"\\'")+'\')">对照批改</button><span class="score" id="sc_wd'+idx+'"></span></div><div class="diff" id="df_wd'+idx+'"></div></div></div>';
-  return '<div class="'+cls+'"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+'<span class="ph">/'+esc(it.ph)+'/</span>'+rev+'</div><div class="mean">'+esc(it.m)+'</div>'+sentBlock+dict+markBtns('writing',it.w)+'</div>';
+  return '<div class="'+cls+'"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+'<span class="ph">/'+esc(it.ph)+'/</span>'+rev+'</div>'+meanHtml(it,k)+sentBlock+dict+markBtns('writing',it.w)+'</div>';
 }
 function cardTrans(it,idx){
   var k=key('translation',it.w),m=state.marks[k];
@@ -1065,7 +1081,7 @@ function cardTrans(it,idx){
   var ph=it.ph?'<span class="ph">/'+esc(it.ph)+'/</span>':'';
   var ans='<div class="sent"><div class="en">'+sentChips(it.en,it.cn,'D'+DAYS[state.day].day+' 翻译')+'</div></div><div class="note">💡 '+esc(it.note)+'</div>';
   var ansBlock=state.test&&!state.revealed[id]?revealBtn(id)+'<div class="hidden" id="ans_'+id+'">'+ans+'</div>':ans;
-  return '<div class="'+cls+'"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+ph+rev+'</div><div class="mean">'+esc(it.m)+'</div><div class="sent"><div class="cn" style="font-size:14px;color:var(--ink)">'+esc(it.cn)+'</div></div>'+ansBlock+markBtns('translation',it.w)+'</div>';
+  return '<div class="'+cls+'"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+ph+rev+'</div>'+meanHtml(it,k)+'<div class="sent"><div class="cn" style="font-size:14px;color:var(--ink)">'+esc(it.cn)+'</div></div>'+ansBlock+markBtns('translation',it.w)+'</div>';
 }
 function cardListen(it,idx){
   var k=key('listening',it.w),m=state.marks[k];
@@ -1079,7 +1095,7 @@ function cardListen(it,idx){
     +'<button class="btn" onclick="speakSentence(\''+ens+'\',1)">▶ 播放例句</button>'
     +'<button class="btn ghost" onclick="speakSentence(\''+ens+'\',0.75)">🐢 慢速</button>'
     +'</div>';
-  return '<div class="'+cls+'"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+'<span class="ph">/'+esc(it.ph)+'/</span>'+rev+'</div><div class="mean">'+esc(it.m)+'</div>'+playSent+sentBlock+markBtns('listening',it.w)+'</div>';
+  return '<div class="'+cls+'"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+'<span class="ph">/'+esc(it.ph)+'/</span>'+rev+'</div>'+meanHtml(it,k)+playSent+sentBlock+markBtns('listening',it.w)+'</div>';
 }
 function renderCards(){
   if(state.cat==='quiz'){renderQuiz();return;}
@@ -1427,7 +1443,7 @@ function errWordCard(x){
   var urgent=String(x.sched.due)<=todayStr();
   return '<div class="card unknown"><div class="wline"><span class="word">'+esc(it.w)+'</span>'+spkBtn(it.w)+'<span class="ph">/'+esc(it.ph||'')+'/</span>'
     +'<span class="errbadge" style="'+(urgent?'':'background:#e0e7ff;color:#3730a3')+'">D'+x.day+' '+CATNAME[x.cat]+'</span></div>'
-    +'<div class="mean">'+esc(it.m)+'</div>'+(it.col?'<div class="col">'+esc(it.col)+'</div>':'')+sub
+    +meanHtml(it,key(x.cat,it.w),'中文释义已遮挡 · 选「✓ 记住了」或「✗ 还是不会」后显示')+sub
     +'<div class="col">第 '+(st+1)+'/'+(REV.length+1)+' 轮 · '+esc(due)+'</div>'
     +'<div class="marks"><button class="mk yes" onclick="errRemember(\''+x.cat+'\',\''+esc(it.w).replace(/'/g,"\\'")+'\')">✓ 记住了</button>'
     +'<button class="mk no" onclick="errAgain(\''+x.cat+'\',\''+esc(it.w).replace(/'/g,"\\'")+'\')">✗ 还是不会</button>'
@@ -1492,8 +1508,8 @@ window.errSearch=function(v){
   if(b)b.innerHTML=errBodyHtml(wrongWords(),quizErrors(),v.trim().toLowerCase());
 };
 window.errSetFilter=function(f){state.errFilter=f;renderErrBook();};
-window.errRemember=function(cat,w){var k=key(cat,w);if(advanceSched(k))state.marks[k]=1;save();renderErrBook();updateProg();};
-window.errAgain=function(cat,w){var k=key(cat,w);state.sched[k]={s:0,due:todayStr(),n:(state.sched[k]&&state.sched[k].n)||0};state.marks[k]=0;save();renderErrBook();updateProg();};
+window.errRemember=function(cat,w){var k=key(cat,w);MEAN_SHOWN[k]=1;if(advanceSched(k))state.marks[k]=1;save();renderErrBook();updateProg();};
+window.errAgain=function(cat,w){var k=key(cat,w);MEAN_SHOWN[k]=1;state.sched[k]={s:0,due:todayStr(),n:(state.sched[k]&&state.sched[k].n)||0};state.marks[k]=0;save();renderErrBook();updateProg();};
 window.errGo=function(day,cat){
   for(var i=0;i<DAYS.length;i++){if(DAYS[i].day===day){state.day=i;break;}}
   state.cat=cat;renderDays();renderTabs();renderTip();renderCards();renderTask();updateProg();
