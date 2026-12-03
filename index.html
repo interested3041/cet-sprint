@@ -757,7 +757,7 @@ function renderTip(){
     return;
   }
   if(state.cat==='vocab'){
-    document.getElementById('tip').innerHTML='<b>生词本</b> 在听力、写作、翻译的例句里点任意单词，就能看词义和整句中文，并可加入这里。加入的词在所有例句里会自动高亮；每个词保留当时所在的例句。';
+    document.getElementById('tip').innerHTML='<b>生词本</b> 在听力、写作、翻译的例句，以及小测的题干、选项、解析里点任意单词，就能看它在这句话里的意思，并可加入这里。加入的词在所有例句里会自动高亮；每个词保留当时所在的例句。';
     return;
   }
   var tip=META.tips[state.cat]||'';
@@ -964,7 +964,7 @@ window.removeVocab=function(k){
 function renderVocab(){
   var list=vocabList(),el=document.getElementById('cards'),h='';
   if(!list.length){
-    el.innerHTML='<div class="empty">还没有生词。<br>去「听力」例句里点任意单词，查看例句中的意思，再点「＋ 加入生词本」。</div>';
+    el.innerHTML='<div class="empty">还没有生词。<br>在例句、小测题干与选项里点任意单词，查看它在当前语境下的意思，再点「＋ 加入生词本」。</div>';
     return;
   }
   list.forEach(function(v){
@@ -1046,9 +1046,9 @@ window.saveAIConfig=saveAIConfig;
 document.addEventListener('click',function(e){
   var t=e.target&&e.target.closest?e.target.closest('.sent-w'):null;
   if(!t)return;
-  e.preventDefault();
+  e.preventDefault();e.stopPropagation();
   openWordSheet(t.getAttribute('data-w'),t.getAttribute('data-s'),t.getAttribute('data-cn'),t.getAttribute('data-src'));
-});
+},true);
 
 
 function cardReading(it,idx){
@@ -1226,20 +1226,20 @@ function scoreHtml(q,a){
 function optHtml(day,kind,qi,oi,text,sel,sub,correct){
   var cls='opt';
   if(sub){if(oi===correct)cls+=' ok';else if(sel===oi)cls+=' no';}
-  return '<label class="'+cls+'"><input type="radio" name="'+kind+day+'_'+qi+'" value="'+oi+'"'+(sel===oi?' checked':'')+(sub?' disabled':'')+' onchange="pickOpt('+day+',\''+kind+'\','+qi+', '+oi+')"><span>'+text+'</span></label>';
+  return '<label class="'+cls+'"><input type="radio" name="'+kind+day+'_'+qi+'" value="'+oi+'"'+(sel===oi?' checked':'')+(sub?' disabled':'')+' onchange="pickOpt('+day+',\''+kind+'\','+qi+', '+oi+')"><span>'+letter(oi)+'. '+sentChips(text,'','D'+day+' 小测选项')+'</span></label>';
 }
-function qwhyHtml(it,sel){
-  return '<div class="qwhy">'+(sel===it.a?'✅ 正确':'❌ 正确答案 '+letter(it.a))+'　'+esc(it.why)+'</div>';
+function qwhyHtml(it,sel,day){
+  return '<div class="qwhy">'+(sel===it.a?'✅ 正确':'❌ 正确答案 '+letter(it.a))+'　'+sentChips(it.why,'',day?'D'+day+' 小测解析':'小测解析')+'</div>';
 }
-function transResult(T,ans){
+function transResult(T,ans,day){
   var g=T.keys.map(function(k){return '<span class="'+(keyHit(ans,k)?'ok':'no')+'">'+esc(k)+'</span>';}).join('、');
-  return '<div class="qres">关键词命中：'+g+'</div><div class="qref"><span class="lab">参考译文</span>'+esc(T.ref)+'</div><div class="qwhy">💡 '+esc(T.note)+'</div>';
+  return '<div class="qres">关键词命中：'+g+'</div><div class="qref"><span class="lab">参考译文</span>'+sentChips(T.ref,'',day?'D'+day+' 小测参考译文':'小测参考译文')+'</div><div class="qwhy">💡 '+esc(T.note)+'</div>';
 }
-function writeResult(W,ans){
+function writeResult(W,ans,day){
   var ws=W.words.map(function(w){return '<span class="chipw'+(wordHit(ans,w)?' on':'')+'">'+esc(w)+'</span>';}).join('');
   var wc=(String(ans||'').trim().match(/[A-Za-z][A-Za-z'-]*/g)||[]).length;
   return '<div class="qres">用词覆盖：'+ws+' · 词数 '+wc+(wc<25?' <span class="no">偏少，建议 25 词以上</span>':'')+'</div>'
-    +'<div class="qref"><span class="lab">参考段落</span>'+esc(W.ref)+'<span class="lab" style="margin-top:6px">译文</span>'+esc(W.cn)+'</div>'
+    +'<div class="qref"><span class="lab">参考段落</span>'+sentChips(W.ref,'',day?'D'+day+' 小测参考段落':'小测参考段落')+'<span class="lab" style="margin-top:6px">译文</span>'+esc(W.cn)+'</div>'
     +'<div class="qwhy">💡 '+esc(W.tip)+'</div>';
 }
 
@@ -1265,16 +1265,16 @@ function renderQuiz4(q,d){
   h+=sub?scoreHtml4(q,a):'<div class="qhint">看中文选单词，先自己做；翻译写完再提交，提交后才显示答案。</div>';
   h+='<div class="qblock"><div class="qh"><span class="qtag r">词汇</span>'+q.vocab.length+' 题 · 看中文选单词</div>';
   q.vocab.forEach(function(it,i){
-    h+='<div class="qitem"><div class="qn">Q'+(i+1)+'. '+esc(it.q)+'</div>';
-    it.o.forEach(function(o,oi){h+=optHtml(q.day,'v',i,oi,letter(oi)+'. '+esc(o),a.v?a.v[i]:null,sub,it.a);});
-    if(sub)h+=qwhyHtml(it,a.v?a.v[i]:null);
+    h+='<div class="qitem"><div class="qn">Q'+(i+1)+'. '+sentChips(it.q,'','D'+q.day+' 小测题干')+'</div>';
+    it.o.forEach(function(o,oi){h+=optHtml(q.day,'v',i,oi,o,a.v?a.v[i]:null,sub,it.a);});
+    if(sub)h+=qwhyHtml(it,a.v?a.v[i]:null,q.day);
     h+='</div>';
   });
   h+='</div>';
   h+='<div class="qblock"><div class="qh"><span class="qtag t">翻译</span>中译英</div>'
     +'<div class="qitem"><div class="qn">'+esc(q.translation.cn)+'</div>'
     +'<textarea class="qinput" id="ta_t" placeholder="写出英文译文…"'+(sub?' disabled':'')+' oninput="draftT('+q.day+',this.value)">'+esc(a.t)+'</textarea>';
-  if(sub)h+=transResult(q.translation,a.t);
+  if(sub)h+=transResult(q.translation,a.t,q.day);
   h+='</div></div>';
   h+='<div class="qactions">';
   if(sub)h+='<button class="btn ghost" onclick="redoQuiz('+q.day+')">↺ 重新作答</button>';
@@ -1301,9 +1301,9 @@ function renderQuiz(){
     +'<button class="btn ghost" onclick="toggleScript('+q.day+')">听不到？看原文</button></div>'
     +'<div class="qstory hidden" id="script_'+q.day+'">'+sentChips(q.listening.story,'','D'+q.day+' 小测听力')+'</div>';
   q.listening.q.forEach(function(it,i){
-    h+='<div class="qitem"><div class="qn">Q'+(i+1)+'. '+esc(it.q)+'</div>';
-    it.o.forEach(function(o,oi){h+=optHtml(q.day,'l',i,oi,letter(oi)+'. '+esc(o),a.l?a.l[i]:null,sub,it.a);});
-    if(sub)h+=qwhyHtml(it,a.l?a.l[i]:null);
+    h+='<div class="qitem"><div class="qn">Q'+(i+1)+'. '+sentChips(it.q,'','D'+q.day+' 小测题干')+'</div>';
+    it.o.forEach(function(o,oi){h+=optHtml(q.day,'l',i,oi,o,a.l?a.l[i]:null,sub,it.a);});
+    if(sub)h+=qwhyHtml(it,a.l?a.l[i]:null,q.day);
     h+='</div>';
   });
   h+='</div>';
@@ -1311,9 +1311,9 @@ function renderQuiz(){
   h+='<div class="qblock"><div class="qh"><span class="qtag r">阅读</span>'+esc(q.reading.title)+'</div>'
     +'<div class="qpassage">'+sentChips(q.reading.passage,'','D'+q.day+' 小测阅读')+'</div>';
   q.reading.q.forEach(function(it,i){
-    h+='<div class="qitem"><div class="qn">Q'+(i+1)+'. '+esc(it.q)+'</div>';
-    it.o.forEach(function(o,oi){h+=optHtml(q.day,'r',i,oi,letter(oi)+'. '+esc(o),a.r?a.r[i]:null,sub,it.a);});
-    if(sub)h+=qwhyHtml(it,a.r?a.r[i]:null);
+    h+='<div class="qitem"><div class="qn">Q'+(i+1)+'. '+sentChips(it.q,'','D'+q.day+' 小测题干')+'</div>';
+    it.o.forEach(function(o,oi){h+=optHtml(q.day,'r',i,oi,o,a.r?a.r[i]:null,sub,it.a);});
+    if(sub)h+=qwhyHtml(it,a.r?a.r[i]:null,q.day);
     h+='</div>';
   });
   h+='</div>';
@@ -1321,14 +1321,14 @@ function renderQuiz(){
   h+='<div class="qblock"><div class="qh"><span class="qtag t">翻译</span>中译英</div>'
     +'<div class="qitem"><div class="qn">'+esc(q.translation.cn)+'</div>'
     +'<textarea class="qinput" id="ta_t" placeholder="写出英文译文…"'+(sub?' disabled':'')+' oninput="draftT('+q.day+',this.value)">'+esc(a.t)+'</textarea>';
-  if(sub)h+=transResult(q.translation,a.t);
+  if(sub)h+=transResult(q.translation,a.t,q.day);
   h+='</div></div>';
 
   h+='<div class="qblock"><div class="qh"><span class="qtag w">写作</span>用词成段</div>'
     +'<div class="qhint">'+esc(q.writing.prompt)+'</div>'
     +'<div class="chips">'+q.writing.words.map(function(w){return '<span class="chipw'+(sub&&wordHit(a.w,w)?' on':'')+'">'+esc(w)+'</span>';}).join('')+'</div>'
     +'<textarea class="qinput" id="ta_w" placeholder="写 2-3 句，把这 3 个词用进去…"'+(sub?' disabled':'')+' oninput="draftW('+q.day+',this.value)">'+esc(a.w)+'</textarea>';
-  if(sub)h+=writeResult(q.writing,a.w);
+  if(sub)h+=writeResult(q.writing,a.w,q.day);
   h+='</div>';
 
   h+='<div class="qactions">';
