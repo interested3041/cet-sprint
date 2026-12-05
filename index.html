@@ -670,6 +670,8 @@ var audioNow=null;
 var WORD_AUDIO={};
 var SENT_AUDIO={};
 var SENT_TRIM=0.8;
+var WORD_TRIM=0.28;
+var PRELOADED={};
 var SCROLL={};
 function ensureWordAudio(w){
   if(!w)return null;
@@ -688,13 +690,24 @@ function preloadWords(list){
     if(w)ensureWordAudio(w);
   });
 }
+function preloadRestWords(list){
+  var sig=state.cat+':'+state.day;
+  if(PRELOADED[sig])return;
+  PRELOADED[sig]=1;
+  try{var c=navigator.connection;if(c&&c.saveData)return;}catch(e){}
+  var i=10;
+  function step(){
+    for(var n=0;n<6&&i<list.length;n++,i++){ensureWordAudio(list[i].w);}
+    if(i<list.length)setTimeout(step,260);
+  }
+  setTimeout(step,800);
+}
 function ensureSentenceAudio(t){
   if(!t)return null;
   if(SENT_AUDIO[t])return SENT_AUDIO[t];
   try{
     var a=new Audio(ttsUrl('baidu',t));
     a.preload='auto';
-    a.addEventListener('loadedmetadata',function(){try{a.currentTime=SENT_TRIM;}catch(e){}},{once:true});
     try{a.load();}catch(e){}
     SENT_AUDIO[t]=a;
     return a;
@@ -706,6 +719,36 @@ function preloadSentences(list){
     if(t)ensureSentenceAudio(t);
   });
 }
+function startWithTrim(a,rate,trim){
+  var target=rate||1;
+  try{a.currentTime=0;}catch(e){}
+  if(!trim){try{a.playbackRate=target;}catch(e){}return;}
+  var done=false,started=false;
+  try{a.playbackRate=4;}catch(e){}
+  function finish(){if(done)return;done=true;try{a.playbackRate=target;}catch(e){}try{a.removeEventListener('timeupdate',onTime);}catch(e){}}
+  function onTime(){
+    if(done)return;
+    var t=0;try{t=a.currentTime;}catch(e){}
+    if(t>=trim)finish();
+  }
+  function tick(){
+    if(done)return;
+    var t=0;try{t=a.currentTime;}catch(e){}
+    if(t>=trim||a.ended){finish();return;}
+    requestAnimationFrame(tick);
+  }
+  function onPlaying(){
+    var t0=0;try{t0=a.currentTime;}catch(e){}
+    if(t0>=trim){finish();return;}
+    done=false;
+    try{a.playbackRate=4;}catch(e){}
+    requestAnimationFrame(tick);
+  }
+  a.addEventListener('playing',onPlaying);
+  a.addEventListener('timeupdate',onTime);
+  setTimeout(function(){try{a.removeEventListener('playing',onPlaying);}catch(e){}},10000);
+  setTimeout(finish,10000);
+}
 function playLoaded(a,rate,trim,text){
   stopAudio();
   audioNow=a;
@@ -713,7 +756,7 @@ function playLoaded(a,rate,trim,text){
   var started=false;
   function go(){
     if(started)return;started=true;
-    if(trim){try{a.currentTime=trim;}catch(e){}}
+    if(trim)startWithTrim(a,rate,trim);
     var p=a.play();
     if(p&&p.catch)p.catch(function(){tryPlay([ttsUrl('baidu',text),ttsUrl('google',text)],text,rate);});
   }
@@ -727,6 +770,7 @@ function preloadVisible(list){
   var first=(list||[]).slice(0,10);
   preloadWords(first);
   if(state.cat==='listening')preloadSentences(first);
+  preloadRestWords(list);
   if(!('IntersectionObserver' in window)){
     preloadWords(list);
     if(state.cat==='listening')preloadSentences(list);
@@ -760,18 +804,26 @@ function ttsUrl(kind,t){
   if(kind==='baidu')return 'https://fanyi.baidu.com/gettts?lan=en&text='+encodeURIComponent(t)+'&spd=3&source=web';
   return 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q='+encodeURIComponent(t);
 }
+function trimFor(url){
+  if(!url)return 0;
+  if(url.indexOf('youdao')>=0)return WORD_TRIM;
+  if(url.indexOf('baidu')>=0)return SENT_TRIM;
+  return 0;
+}
 function tryPlay(urls,text,rate){
   stopAudio();
   var i=0;
   function next(){
     if(i>=urls.length){tts(text,rate);return;}
-    var a;
-    try{a=new Audio(urls[i++]);}catch(e){tts(text,rate);return;}
+    var url=urls[i++],a;
+    try{a=new Audio(url);}catch(e){tts(text,rate);return;}
     audioNow=a;
     if(rate&&rate!==1){try{a.playbackRate=rate;}catch(e){}}
     var moved=false;
     function fail(){if(moved)return;moved=true;try{a.pause();}catch(e){}next();}
     a.onerror=fail;
+    var trim=trimFor(url);
+    if(trim)startWithTrim(a,rate,trim);
     var p=a.play();
     if(p&&p.catch)p.catch(fail);
     setTimeout(function(){if(!moved&&a.readyState<2&&a.paused)fail();},5000);
@@ -780,15 +832,9 @@ function tryPlay(urls,text,rate){
 }
 function speak(text){
   if(!text)return;
+  if(window.stopStory)window.stopStory();
   var a=WORD_AUDIO[text];
-  if(a){
-    stopAudio();
-    audioNow=a;
-    try{a.currentTime=0;}catch(e){}
-    var p=a.play();
-    if(p&&p.catch)p.catch(function(){tryPlay([ttsUrl('youdao',text),ttsUrl('baidu',text),ttsUrl('google',text)],text);});
-    return;
-  }
+  if(a){playLoaded(a,1,WORD_TRIM,text);return;}
   tryPlay([ttsUrl('youdao',text),ttsUrl('baidu',text),ttsUrl('google',text)],text);
 }
 function speakSentence(text,rate){
@@ -1584,7 +1630,7 @@ function renderPaper(q){
   document.getElementById('cards').innerHTML=paperHtml(q);
   if(q.listening&&q.listening.script)ensureSentenceAudio(q.listening.script);
 }
-function renderPaperTab(){
+function renderPaperTab(){prefetchStoryAudio();
   var list=mockPapers(),el=document.getElementById('cards');
   if(!list.length){el.innerHTML='<div class="empty">暂无仿真卷</div>';return;}
   var idx=state.mock||0;if(idx<0||idx>=list.length)idx=0;
@@ -1707,6 +1753,7 @@ function renderToday(){
     +'</div>'
     +'<div class="tweek"><div class="wbars">'+bars+'</div><div class="wlab">近 7 天</div></div>'
     +'<button class="btn tbtn" onclick="startToday()">'+(due>0?'先复习':'继续背词')+' →</button>';
+  if(typeof prefetchStoryAudio==='function')prefetchStoryAudio();
 }
 window.startToday=function(){goCat(dueReviewCount()>0?'errbook':'reading');};
 
@@ -1724,6 +1771,7 @@ function listenChips(text,label){
 }
 window.playSent=function(el){
   if(!el)return;
+  if(window.stopStory)window.stopStory();
   var old=document.querySelectorAll('.lsent.playing');
   for(var i=0;i<old.length;i++)old[i].classList.remove('playing');
   el.classList.add('playing');
@@ -1864,7 +1912,7 @@ document.addEventListener('click',function(e){
   if(r)copySprint(r);
 },true);
 
-function renderQuiz(){
+function renderQuiz(){prefetchStoryAudio();
   var el=document.getElementById('cards'),q=curQuiz(),d=DAYS[state.day];
   if(!q){el.innerHTML='<div class="empty">本日暂无小测</div>';return;}
   if(q.kind==='full'){renderPaper(q);return;}
@@ -1952,9 +2000,65 @@ window.submitQuiz=function(day){
   save();renderQuiz();updateProg();renderBanner();aiGradeOld(day);
 };
 window.redoQuiz=function(day){delete state.daily[day];save();renderQuiz();updateProg();renderBanner();};
+var STORY_SEQ=null,STORY_AUDIO=null,STORY_TIMER=null;
+function storyChunks(text){
+  var parts=sentList(text),out=[],cur='';
+  (parts||[]).forEach(function(s){
+    if(cur&&(cur+' '+s).length>900){out.push(cur);cur=s;}
+    else cur=cur?cur+' '+s:s;
+  });
+  if(cur)out.push(cur);
+  return out;
+}
+window.stopStory=function(){
+  STORY_SEQ=null;
+  if(STORY_TIMER){clearTimeout(STORY_TIMER);STORY_TIMER=null;}
+  if(STORY_AUDIO){try{STORY_AUDIO.pause();}catch(e){}}
+};
+var STORY_PRE='';
+function prefetchStoryAudio(){
+  if(state.cat!=='quiz'&&state.cat!=='papers')return;
+  if(STORY_SEQ)return;
+  try{var c=navigator.connection;if(c&&c.saveData)return;}catch(e){}
+  var q=null;
+  if(state.cat==='papers'&&typeof mockPapers==='function'){var m=mockPapers();q=m[state.mock||0]||null;}
+  else q=curQuiz();
+  if(!q||!q.listening)return;
+  var txt=q.listening.script||q.listening.story||'';if(!txt)return;
+  var chunks=storyChunks(txt);if(!chunks.length)return;
+  var url=ttsUrl('baidu',chunks[0]);
+  if(STORY_PRE===url)return;
+  STORY_PRE=url;
+  if(!STORY_AUDIO){try{STORY_AUDIO=new Audio();}catch(e){return;}}
+  if(STORY_AUDIO.__src===url)return;
+  try{STORY_AUDIO.preload='auto';STORY_AUDIO.src=url;STORY_AUDIO.__src=url;STORY_AUDIO.load();}catch(e){}
+}
+function playStoryChunk(){
+  var st=STORY_SEQ;if(!st)return;
+  if(st.i>=st.chunks.length){window.stopStory();return;}
+  var text=st.chunks[st.i++];
+  stopAudio();
+  if(!STORY_AUDIO){try{STORY_AUDIO=new Audio();}catch(e){window.stopStory();return;}}
+  var a=STORY_AUDIO;
+  audioNow=a;
+  try{a.playbackRate=st.rate;}catch(e){}
+  a.onended=function(){if(STORY_SEQ===st)STORY_TIMER=setTimeout(playStoryChunk,120);};
+  a.onerror=function(){if(STORY_SEQ===st)STORY_TIMER=setTimeout(playStoryChunk,120);};
+  var url=ttsUrl('baidu',text);
+  if(a.__src!==url){try{a.src=url;a.__src=url;}catch(e){window.stopStory();return;}}
+  startWithTrim(a,st.rate,SENT_TRIM);
+  var p=a.play();
+  if(p&&p.catch)p.catch(function(){});
+}
 window.playStory=function(day,rate){
   var q=findQuiz(day);if(!q)return;
-  speakSentence(q.listening.story,rate||1);
+  var txt=(q.listening&&(q.listening.script||q.listening.story))||'';
+  if(!txt)return;
+  window.stopStory();
+  var chunks=storyChunks(txt);
+  if(!chunks.length)return;
+  STORY_SEQ={chunks:chunks,i:0,rate:rate||1};
+  playStoryChunk();
 };
 window.toggleScript=function(day){var el=document.getElementById('script_'+day);if(el)el.classList.toggle('hidden');};
 function renderBanner(){
