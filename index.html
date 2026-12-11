@@ -369,6 +369,23 @@ body.dark .sp-row:hover{background:#1e2532}
 .sp-row .tag2{font-size:10px;background:#dbeafe;color:#1e40af;padding:1px 5px;border-radius:4px;white-space:nowrap}
 body.dark .sp-row .tag2{background:#1e3a5f;color:#bfdbfe}
 .sp-row.copied{background:#dcfce7}
+.gnote{font-size:11px;color:var(--sub);margin:4px 0 7px;line-height:1.55}
+.gup{margin-top:8px;padding-top:7px;border-top:1px dashed #bfdbfe}
+.gup b{font-size:11.5px;color:#1e40af}
+.gup ul{margin:3px 0 0 16px;padding:0}
+.gup li{margin:2px 0;line-height:1.6;font-size:12px}
+.gpairs{margin-top:8px;border-top:1px dashed #bfdbfe;padding-top:6px}
+.gpairs summary{font-size:11.5px;color:#1e40af;cursor:pointer}
+.gpairs ul{margin:4px 0 0 16px;padding:0}
+.gpairs li{margin:4px 0;line-height:1.55;font-size:12px}
+.gpairs s{color:var(--sub);text-decoration-color:#fca5a5}
+.gpairs b{color:#15803d;font-weight:500}
+.gbox.skipped{color:var(--sub);font-size:12px;padding:10px 12px;background:var(--card2,#f8fafc);border-style:dashed}
+body.dark .gpairs{border-top-color:#1e3a5f}
+body.dark .gpairs summary{color:#bfdbfe}
+body.dark .gpairs b{color:#86efac}
+body.dark .gup{border-top-color:#1e3a5f}
+body.dark .gup b{color:#bfdbfe}
 @media(max-width:560px){
   .tabs{flex-wrap:wrap;overflow:visible;gap:5px;padding-bottom:4px}
   .tab{flex:0 0 calc(25% - 5px);min-width:0;padding:7px 2px;font-size:12px}
@@ -1379,7 +1396,7 @@ function scoreHtml(q,a){
   var g=gradeOf(q,a),col=g.pct>=80?'#065f46':g.pct>=50?'#92400e':'#991b1b';
   var aw=(a.gw&&typeof a.gw.score==='number')?a.gw.score+'/15':'—';
   var at=(a.gt&&typeof a.gt.score==='number')?a.gt.score+'/15':'—';
-  if(aiAvailable()&&(a.gw||a.gt))return '<div class="qscore">听力 <b>'+g.l+'/'+q.listening.q.length+'</b> · 阅读 <b>'+g.r+'/'+q.reading.q.length+'</b> · 翻译 AI '+at+' · 写作 AI '+aw+'<div class="gsub" style="font-size:11px;color:var(--sub);margin-top:4px">客观题自动判分；翻译与写作交给 AI 按标准批改，不再只比关键词。</div></div>';
+  if(aiAvailable()&&(a.gw||a.gt))return '<div class="qscore">听力 <b>'+g.l+'/'+q.listening.q.length+'</b> · 阅读 <b>'+g.r+'/'+q.reading.q.length+'</b> · 翻译 AI '+at+' · 写作 AI '+aw+'<div class="gsub" style="font-size:11px;color:var(--sub);margin-top:4px">客观题自动判分；翻译与写作由 AI 按你的作答评分并润色，不对照参考译文扣分。</div></div>';
   return '<div class="qscore">本次 <b style="color:'+col+'">'+g.pct+'%</b>（'+g.got+'/'+g.total+'） · 听力 '+g.l+'/'+q.listening.q.length+' · 阅读 '+g.r+'/'+q.reading.q.length+' · 翻译 '+g.t+'/'+q.translation.keys.length+' · 写作 '+g.w+'/'+q.writing.words.length+'</div>';
 }
 function optHtml(day,kind,qi,oi,text,sel,sub,correct){
@@ -1392,13 +1409,14 @@ function qwhyHtml(it,sel,day){
 }
 function transResult(T,ans,day){
   var g=T.keys.map(function(k){return '<span class="'+(keyHit(ans,k)?'ok':'no')+'">'+esc(k)+'</span>';}).join('、');
-  return '<div class="qres">关键词命中：'+g+'</div><div class="qref"><span class="lab">参考译文</span>'+sentChips(T.ref,'',day?'D'+day+' 小测参考译文':'小测参考译文')+'</div><div class="qwhy">💡 '+esc(T.note)+'</div>';
+  var hasAI=day&&dayRec(day)&&dayRec(day).gt&&typeof dayRec(day).gt.score==='number';
+  return (hasAI?'':'<div class="qres">关键词命中：'+g+'</div>')+'<div class="qref"><span class="lab">参考译文 · 仅对照</span>'+sentChips(T.ref,'',day?'D'+day+' 小测参考译文':'小测参考译文')+'</div><div class="qwhy">💡 '+esc(T.note)+'</div>';
 }
 function writeResult(W,ans,day){
   var ws=W.words.map(function(w){return '<span class="chipw'+(wordHit(ans,w)?' on':'')+'">'+esc(w)+'</span>';}).join('');
   var wc=(String(ans||'').trim().match(/[A-Za-z][A-Za-z'-]*/g)||[]).length;
   return '<div class="qres">用词覆盖：'+ws+' · 词数 '+wc+(wc<25?' <span class="no">偏少，建议 25 词以上</span>':'')+'</div>'
-    +'<div class="qref"><span class="lab">参考段落</span>'+sentChips(W.ref,'',day?'D'+day+' 小测参考段落':'小测参考段落')+'<span class="lab" style="margin-top:6px">译文</span>'+esc(W.cn)+'</div>'
+    +'<div class="qref"><span class="lab">参考段落 · 仅对照</span>'+sentChips(W.ref,'',day?'D'+day+' 小测参考段落':'小测参考段落')+'<span class="lab" style="margin-top:6px">译文</span>'+esc(W.cn)+'</div>'
     +'<div class="qwhy">💡 '+esc(W.tip)+'</div>';
 }
 
@@ -1493,28 +1511,39 @@ function gradeBoxHtml(kind,q,a){
   var g=kind==='w'?a.gw:a.gt;
   var label=kind==='w'?'AI 写作批改':'AI 翻译批改';
   if(!g)return '<div class="gbox pending">'+label+'中，按六级标准评分，约需 5–15 秒…</div>';
+  if(g.skip)return '<div class="gbox skipped">'+label+' · 本题未作答，未批改</div>';
   if(g.err)return '<div class="gbox fail">'+label+'未完成：'+esc(g.err)+'<div class="gsub"><a href="javascript:void(0)" onclick="aiGradeRetry('+q.day+',\''+kind+'\')">点此重试</a>，或对照参考内容自评；也可在「配置 AI」里换 Key。</div></div>';
-  var h='<div class="gbox"><div class="ghead">'+label+' <b>'+g.score+'/15</b><span>'+esc(g.band||'')+'</span>'+(g.model?'<i>'+esc(g.model)+'</i>':'')+'</div>';
+  var h='<div class="gbox"><div class="ghead">'+label+' · 基于你的作答 <b>'+g.score+'/15</b><span>'+esc(g.band||'')+'</span>'+(g.model?'<i>'+esc(g.model)+'</i>':'')+'</div>';
+  h+='<div class="gnote">按题目要求和你写的内容评分，不拿参考范文/译文逐句对照扣分。</div>';
   if(g.good&&g.good.length)h+='<div class="glist ok"><b>✅ 优点</b><ul>'+g.good.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
-  if(g.fix&&g.fix.length)h+='<div class="glist no"><b>🔧 待改</b><ul>'+g.fix.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
-  if(g.rewrite)h+='<div class="grewrite"><b>示范改写</b><div>'+esc(g.rewrite)+'</div></div>';
+  if(g.fix&&g.fix.length)h+='<div class="glist no"><b>🔧 可优化</b><ul>'+g.fix.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
+  var pol=g.polish||g.rewrite;
+  if(pol)h+='<div class="grewrite"><b>✍️ 润色版（在你的原文上改）</b><div>'+esc(pol)+'</div></div>';
+  if(g.pairs&&g.pairs.length)h+='<details class="gpairs"><summary>逐句对照 · 原文 → 改写（'+g.pairs.length+' 句）</summary><ul>'+g.pairs.map(function(x){return '<li><s>'+esc(x.o)+'</s><br><b>→ '+esc(x.b)+'</b></li>';}).join('')+'</ul></details>';
+  if(g.upgrades&&g.upgrades.length)h+='<div class="gup"><b>🔁 更贴切的表达</b><ul>'+g.upgrades.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
   h+='</div>';
   return h;
 }
 function gradeSysPrompt(kind,q){
   if(kind==='w'&&q&&q.kind!=='full'){
-    return '你是大学英语老师，正在批改“用给定词汇写 2-3 句话”的造句练习。重点看：是否用上了指定词、用词是否准确自然、语法是否正确、句间是否连贯。满分 15 分。只输出一个 JSON 对象，不要解释或代码块，字段：score（0-15 整数）、band（优秀/良好/及格/不及格）、good（最多3条优点，每条不超过40字）、fix（最多3条具体问题，每条不超过40字）、rewrite（把学生句子改写得更地道的版本，不超过60词）。';
+    return '你是大学英语老师，正在批改“用给定词汇写 2-3 句话”的造句练习。请直接基于学生写的句子判断：指定词是否用上、搭配是否自然、语法是否正确、句间是否连贯。你面前没有标准范句，不要拿某个答案逐字对照。满分 15 分。只输出一个 JSON 对象，不要解释或代码块，字段：score（0-15 整数）、band（优秀/良好/及格/不及格）、good（最多3条优点，每条不超过40字）、fix（最多3条问题，必须引用学生原句片段并给改法，每条不超过50字）、pairs（数组，按顺序覆盖学生写的每一句：o 抄学生原句，b 在 o 上改语法/搭配/句式，意思不变，不得新增内容）、polish（把 pairs 里所有 b 按顺序连成一段，不超过80词）、upgrades（最多5条“原表达 → 更贴切表达（原因）”，每条不超过30字）。';
   }
-  return '你是中国大学英语六级考试（CET-6）阅卷老师，按官方评分标准批改非英语专业本科生的作答。评分看内容是否切题、结构是否连贯、语言是否准确且有一定丰富度。只输出一个 JSON 对象，不要输出解释或代码块，字段为：score（0-15 的整数）、band（优秀/良好/及格/不及格）、good（最多3条优点，每条不超过40字）、fix（最多3条具体问题，每条不超过40字）、rewrite（针对最弱的一处给出改写示范：写作60-90词，翻译给出改写后的对应句子）。';
+  var tail=(kind==='w')
+    ?'pairs 必须逐句覆盖学生作文：o 原样抄学生原句（不改写、不合并），b 只在该句上改语法、句式、搭配和用词，意思、立场、例子都不变；不得新增学生没写过的论点、数据或例子。polish 只是把所有 b 按原顺序连成一篇，不得另写范文。若学生作文偏题或字数不足，只在 fix 指出，pairs 仍逐句润色学生实际写的句子，不得替换成一篇切题范文。'
+    :'pairs 必须逐句覆盖学生译文：o 原样抄学生原句，b 只在该句上修语法、搭配和语域，保留学生已采用的句式与表达；不得整段重译或另写译文。若学生译文与中文原文意思不符或明显漏译，只在 fix 指出；b 仍以学生这句为骨架修改，不得整句替换成你的参考译文；确需补漏译时只补必要信息，保持学生原句结构。polish 只是把所有 b 按原顺序连成一段。';
+  var scale=(kind==='w')
+    ?'评分尺度（严格执行）：写作先看任务完成与字数，150–200 词为合格长度；120–149 词最高 11 分，90–119 词最高 9 分，少于 90 词最高 7 分；偏题最高 8 分。语言分在此上限内看语法、搭配、句式多样性。'
+    :'评分尺度（严格执行）：翻译先看信息完整与准确；漏译关键信息每处扣 2 分，漏译超过三分之一最高 7 分，整体意思错位最高 5 分；再在此上限内看语法、搭配与语域。';
+  return '你是中国大学英语六级（CET-6）阅卷人兼润色编辑。你直接阅读学生作答，按题目要求和语言质量独立评分；你面前没有标准范文或参考译文，也不要把学生的写法与常见模板对比，只要表达正确、自然、切题即可得分。评分看内容完整切题、逻辑连贯、语法准确、词汇与搭配地道、语域合适。'+scale+'只输出一个 JSON 对象，不要输出解释或代码块，字段：score（0-15 的整数）、band（优秀/良好/及格/不及格）、good（最多3条，指出学生原句里真正做得好的地方，每条不超过40字）、fix（最多3条，必须引用学生原文片段并给出改法，每条不超过50字）、pairs（数组，最多14组，按顺序覆盖学生作答每一句：o 抄学生原句，b 在该句上优化句式与用词）、polish（把 pairs 的 b 按顺序连成完整润色版）、upgrades（最多5条词汇/搭配升级，格式“原表达 → 更贴切表达（原因）”，每条不超过30字）。'+tail;
 }
 function gradeUserPrompt(kind,q,a){
   if(kind==='w'){
-    if(q.kind==='full')return '【作文题】'+q.writing.cn+'\n【字数要求】150-200 词\n【学生作文】\n'+String(a.w||'').slice(0,2400);
-    return '【造句任务】'+(q.writing.prompt||'')+'\n【指定词】'+((q.writing.words||[]).join(', '))+'\n【学生写的句子】\n'+String(a.w||'').slice(0,1600);
+    if(q.kind==='full')return '【作文题（中文）】'+q.writing.cn+'\n【作文题（英文）】'+q.writing.en+'\n【字数要求】150-200 词\n【实际字数】'+wordCount(a.w)+' 词\n【学生作文】\n'+String(a.w||'').slice(0,2400)+'\n\n请只针对这篇作文评分和润色，不要假设存在范文。';
+    return '【造句任务】'+(q.writing.prompt||'')+'\n【指定词】'+((q.writing.words||[]).join(', '))+'\n【学生写的句子】\n'+String(a.w||'').slice(0,1600)+'\n\n请只针对学生这几句话评分和润色。';
   }
-  return '【翻译原文（中文）】'+q.translation.cn+'\n【参考译文】'+q.translation.ref+'\n【学生译文】\n'+String(a.t||'').slice(0,2400);
+  return '【翻译原文（中文）】'+q.translation.cn+'\n【学生译文】\n'+String(a.t||'').slice(0,2400)+'\n\n请根据中文原文判断信息是否译全、语法与搭配是否准确，并在这份译文基础上润色；不要用任何参考译文对照，也不要另写一份标准译文。';
 }
-function parseGrade(txt){
+function parseGrade(txt,src){
   var s=String(txt||'').replace(/```json|```/gi,'').trim();
   var i=s.indexOf('{'),j=s.lastIndexOf('}');
   if(i>=0&&j>i)s=s.slice(i,j+1);
@@ -1522,19 +1551,28 @@ function parseGrade(txt){
   if(!p)return {err:'返回格式无法解析'};
   var sc=Math.max(0,Math.min(15,Math.round(Number(p.score))));
   if(isNaN(sc))sc=0;
-  function arr(x){return Array.isArray(x)?x.filter(function(v){return v;}).slice(0,3).map(String):[];}
-  return {score:sc,band:String(p.band||''),good:arr(p.good),fix:arr(p.fix),rewrite:String(p.rewrite||''),model:AI_GRADE_MODEL};
+  function arr(x,n){return Array.isArray(x)?x.filter(function(v){return v;}).slice(0,n||3).map(String):[];}
+  var pol=String(p.polish||p.rewrite||'');
+  var pairs=Array.isArray(p.pairs)?p.pairs.filter(function(x){return x&&x.o&&x.b;}).slice(0,16).map(function(x){return {o:String(x.o).trim(),b:String(x.b).trim()};}):[];
+  function norm(x){return String(x).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fa5]/g,'');}
+  var srcn=norm(src||'');
+  if(srcn&&pairs.length){
+    var okp=pairs.filter(function(x){return srcn.indexOf(norm(x.o))>=0;});
+    if(okp.length*2<pairs.length)pairs=okp;
+  }
+  if(pairs.length)pol=pairs.map(function(x){return x.b;}).join(' ');
+  return {score:sc,band:(sc>=13?'优秀':sc>=10?'良好':sc>=7?'及格':'不及格'),good:arr(p.good),fix:arr(p.fix),rewrite:pol,polish:pol,pairs:pairs,upgrades:arr(p.upgrades,5),model:AI_GRADE_MODEL};
 }
 function aiGradeCall(kind,q,a){
   if(!AI_DIRECT_KEY)return Promise.reject(new Error('未配置 AI Key'));
   var root=String(AI_DIRECT_ROOT||AI_DIRECT_DEFAULT).replace(/\/+$/,'');
   var url=/\/chat\/completions$/.test(root)?root:root+'/chat/completions';
-  var body={model:AI_GRADE_MODEL,temperature:0.2,max_tokens:700,enable_thinking:false,
+  var body={model:AI_GRADE_MODEL,temperature:0.25,max_tokens:1800,enable_thinking:false,
     messages:[{role:'system',content:gradeSysPrompt(kind,q)},{role:'user',content:gradeUserPrompt(kind,q,a)}]};
   return fetch(url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+AI_DIRECT_KEY},body:JSON.stringify(body)})
     .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.error&&(j.error.message||j.error.code))||('HTTP '+r.status));return j;});})
     .then(function(j){return j&&j.choices&&j.choices[0]&&j.choices[0].message?j.choices[0].message.content:'';})
-    .then(parseGrade);
+    .then(function(t){return parseGrade(t,kind==='w'?a.w:a.t);});
 }
 function aiGradePaper(day){
   var q=paperOf(day);if(!q)return;
@@ -1543,8 +1581,8 @@ function aiGradePaper(day){
     a.gw=a.gw||{err:'未配置 AI'};a.gt=a.gt||{err:'未配置 AI'};save();renderCards();return;
   }
   function step(kind){
-    if(kind==='w'&&!String(a.w||'').trim()){a.gw={err:'没有写作文'};return Promise.resolve();}
-    if(kind==='t'&&!String(a.t||'').trim()){a.gt={err:'没有写译文'};return Promise.resolve();}
+    if(kind==='w'&&!String(a.w||'').trim()){a.gw={skip:'没有写作文'};return Promise.resolve();}
+    if(kind==='t'&&!String(a.t||'').trim()){a.gt={skip:'没有写译文'};return Promise.resolve();}
     return aiGradeCall(kind,q,a).then(function(g){a[kind==='w'?'gw':'gt']=g;save();renderCards();})
       .catch(function(e){a[kind==='w'?'gw':'gt']={err:String(e&&e.message||e)};save();renderCards();});
   }
@@ -1565,7 +1603,7 @@ window.redoPaper=function(day){
 function paperHtml(q){
   var a=dayRec(q.day),sub=!!a.psub,h='';
   h+='<div class="quizbox paper"><div class="qhead"><b>'+esc(q.tag)+' · '+esc(q.theme)+'</b><span>'+esc(q.scope)+'</span></div>';
-  h+=sub?paperScoreHtml(q,a):'<div class="qhint">全真结构：写作 → 听力 → 阅读 → 段落匹配 → 翻译。客观题自动判分；写作与翻译提交后由 AI 按六级标准批改（各 15 分）。</div>';
+  h+=sub?paperScoreHtml(q,a):'<div class="qhint">全真结构：写作 → 听力 → 阅读 → 段落匹配 → 翻译。客观题自动判分；写作与翻译由 AI 按题目和你的作答评分并润色，不逐句对照参考范文/译文（参考答案只作对照）。</div>';
 
   h+='<div class="qblock"><div class="qh"><span class="qtag w">Part I 写作</span>15 分 · 150–200 词</div>'
     +'<div class="qprompt">'+esc(q.writing.cn)+'</div>'
@@ -1573,7 +1611,7 @@ function paperHtml(q){
     +'<textarea class="qinput" id="ta_w" placeholder="Write your essay here…"'+(sub?' disabled':'')+' oninput="draftW('+q.day+',this.value);wcUpdate(\'w\',this.value)">'+esc(a.w||'')+'</textarea>'
     +'<div class="wcount" id="wc_w">'+wordCount(a.w)+' 词</div>';
   if(sub)h+=gradeBoxHtml('w',q,a);
-  if(sub)h+='<div class="refbox"><div class="lab">参考范文 · 15 分档</div><div class="reftext">'+sentChips(q.writing.ref,'','D'+q.day+' 参考范文')+'</div><div class="qwhy">💡 '+esc(q.writing.tip)+'</div></div>';
+  if(sub)h+='<div class="refbox"><div class="lab">参考范文 · 仅对照，不参与评分</div><div class="reftext">'+sentChips(q.writing.ref,'','D'+q.day+' 参考范文')+'</div><div class="qwhy">💡 '+esc(q.writing.tip)+'</div></div>';
   h+='</div>';
 
   h+='<div class="qblock"><div class="qh"><span class="qtag l">Part II 听力</span>'+q.listening.q.length+' 题</div>'
@@ -1617,7 +1655,7 @@ function paperHtml(q){
     +'<textarea class="qinput" id="ta_t" placeholder="Write the English translation…"'+(sub?' disabled':'')+' oninput="draftT('+q.day+',this.value);wcUpdate(\'t\',this.value)">'+esc(a.t||'')+'</textarea>'
     +'<div class="wcount" id="wc_t">'+charCount(a.t)+' 字</div>';
   if(sub)h+=gradeBoxHtml('t',q,a);
-  if(sub)h+='<div class="refbox"><div class="lab">参考译文</div><div class="reftext">'+sentChips(q.translation.ref,'','D'+q.day+' 参考译文')+'</div><div class="qwhy">💡 '+esc(q.translation.note)+'</div></div>';
+  if(sub)h+='<div class="refbox"><div class="lab">参考译文 · 仅对照，不参与评分</div><div class="reftext">'+sentChips(q.translation.ref,'','D'+q.day+' 参考译文')+'</div><div class="qwhy">💡 '+esc(q.translation.note)+'</div></div>';
   h+='</div>';
 
   h+='<div class="qactions">';
@@ -1961,7 +1999,7 @@ function renderQuiz(){prefetchStoryAudio();
   if(sub)h+=writeResult(q.writing,a.w,q.day);
   h+='</div>';
 
-  if(sub&&aiAvailable())h+='<div class="qblock"><div class="qh"><span class="qtag w">AI 批改</span>按六级标准，不再只比关键词</div>'+gradeBoxHtml('t',q,a)+gradeBoxHtml('w',q,a)+'</div>';
+  if(sub&&aiAvailable())h+='<div class="qblock"><div class="qh"><span class="qtag w">AI 批改</span>按你的作答评分并润色</div>'+gradeBoxHtml('t',q,a)+gradeBoxHtml('w',q,a)+'</div>';
 
   h+='<div class="qactions">';
   if(sub)h+='<button class="btn ghost" onclick="redoQuiz('+q.day+')">↺ 重新作答</button>';
